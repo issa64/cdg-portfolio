@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Missions</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>🏢 Missions / Entreprises</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="openMissionForm()">+ Nouvelle mission</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <div class="search-box">
+                        <input type="text" class="form-control" placeholder="Rechercher une mission..." id="searchMissions" oninput="renderMissions()">
+                    </div>
+                    <select class="form-control" id="filterSecteur" onchange="renderMissions()" style="width:auto">
+                        <option value="">Tous les secteurs</option>
+                        <option value="Distribution">Distribution</option>
+                        <option value="Industrie">Industrie</option>
+                        <option value="Conseil">Conseil</option>
+                        <option value="Secteur public">Secteur public</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="missionsGrid"></div>
+        </div>
+    </div>
+
+    <!-- Modal mission -->
+    <div class="modal-overlay" id="missionModal">
+        <div class="modal" style="max-width:650px">
+            <div class="modal-header">
+                <h3 id="missionModalTitle">Nouvelle mission</h3>
+                <button class="modal-close" onclick="ERP.closeModal('missionModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="missionForm" onsubmit="saveMission(event)">
+                    <input type="hidden" id="missionId">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Entreprise *</label>
+                            <input type="text" class="form-control" id="missionEntreprise" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Poste *</label>
+                            <input type="text" class="form-control" id="missionPoste" required value="Contrôleur de Gestion">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Secteur *</label>
+                            <input type="text" class="form-control" id="missionSecteur" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Ville</label>
+                            <input type="text" class="form-control" id="missionVille">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Date début *</label>
+                            <input type="date" class="form-control" id="missionDebut" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Date fin</label>
+                            <input type="date" class="form-control" id="missionFin">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="missionEnCours" onchange="document.getElementById('missionFin').disabled = this.checked"> Mission en cours</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Emoji / Logo</label>
+                        <input type="text" class="form-control" id="missionLogo" placeholder="Ex: 🏭" style="width:80px">
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea class="form-control" id="missionDescription" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('missionModal')">Annuler</button>
+                <button class="btn btn-primary" onclick="document.getElementById('missionForm').requestSubmit()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal détail -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal" style="max-width:800px">
+            <div class="modal-header">
+                <h3 id="detailTitle">Détail mission</h3>
+                <button class="modal-close" onclick="ERP.closeModal('detailModal')">×</button>
+            </div>
+            <div class="modal-body" id="detailBody"></div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('detailModal')">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('missions');
+
+        function renderMissions() {
+            const search = document.getElementById('searchMissions').value.toLowerCase();
+            const secteur = document.getElementById('filterSecteur').value;
+            let missions = ERP.getAll('missions');
+            const livrables = ERP.getAll('livrables');
+            const indicateurs = ERP.getAll('indicateurs');
+
+            if (secteur) missions = missions.filter(m => m.secteur.includes(secteur));
+            if (search) missions = missions.filter(m => (m.entreprise + ' ' + m.poste + ' ' + m.secteur).toLowerCase().includes(search));
+
+            missions.sort((a, b) => new Date(b.debut) - new Date(a.debut));
+
+            document.getElementById('missionsGrid').innerHTML = missions.map(m => {
+                const mLiv = livrables.filter(l => l.missionId === m.id);
+                const mKPI = indicateurs.filter(i => i.missionId === m.id);
+                const types = {};
+                mLiv.forEach(l => types[l.type] = (types[l.type] || 0) + 1);
+                const topTypes = Object.entries(types).sort((a,b) => b[1]-a[1]).slice(0, 3);
+
+                return `
+                <div class="card" style="margin-bottom:20px">
+                    <div class="card-body">
+                        <div style="display:flex;gap:20px;align-items:flex-start">
+                            <div style="font-size:48px;line-height:1">${m.logo || '🏢'}</div>
+                            <div style="flex:1">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                                    <h3 style="font-size:20px">${m.entreprise}</h3>
+                                    <span class="badge ${m.enCours ? 'badge-success' : 'badge-gray'}">${m.enCours ? '● En cours' : 'Terminée'}</span>
+                                </div>
+                                <p class="text-muted" style="margin:4px 0">${m.poste} — ${m.ville || ''} | ${m.secteur}</p>
+                                <p class="text-muted" style="font-size:13px;margin-bottom:12px">${ERP.formatDate(m.debut)} → ${m.enCours ? "Aujourd'hui" : ERP.formatDate(m.fin)}</p>
+                                <p style="font-size:14px;margin-bottom:16px">${m.description || ''}</p>
+
+                                <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px">
+                                    <div class="kpi-card" style="padding:12px 16px;flex:1;min-width:140px">
+                                        <div class="kpi-icon blue" style="width:36px;height:36px;font-size:16px">📋</div>
+                                        <div><h3 style="font-size:20px">${mLiv.length}</h3><p style="font-size:11px" class="text-muted">Livrables</p></div>
+                                    </div>
+                                    <div class="kpi-card" style="padding:12px 16px;flex:1;min-width:140px">
+                                        <div class="kpi-icon green" style="width:36px;height:36px;font-size:16px">🎯</div>
+                                        <div><h3 style="font-size:20px">${mKPI.length}</h3><p style="font-size:11px" class="text-muted">KPIs d'impact</p></div>
+                                    </div>
+                                    <div class="kpi-card" style="padding:12px 16px;flex:1;min-width:140px">
+                                        <div class="kpi-icon orange" style="width:36px;height:36px;font-size:16px">🔧</div>
+                                        <div><h3 style="font-size:20px">${[...new Set(mLiv.map(l => l.outils).join(', ').split(', '))].length}</h3><p style="font-size:11px" class="text-muted">Outils utilisés</p></div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+                                    ${topTypes.map(([t, n]) => `<span class="badge badge-info">${t} (${n})</span>`).join('')}
+                                </div>
+
+                                <div style="display:flex;gap:8px">
+                                    <button class="btn btn-primary btn-sm" onclick="viewMission(${m.id})">👁️ Voir détail</button>
+                                    <button class="btn btn-outline btn-sm" onclick="editMission(${m.id})">✏️ Modifier</button>
+                                    <button class="btn btn-outline btn-sm" onclick="deleteMission(${m.id})">🗑️</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('') || '<div class="empty-state"><div class="icon">🏢</div><p>Aucune mission</p></div>';
+        }
+
+        function viewMission(id) {
+            const m = ERP.getById('missions', id);
+            if (!m) return;
+            const livrables = ERP.getAll('livrables').filter(l => l.missionId === id);
+            const indicateurs = ERP.getAll('indicateurs').filter(i => i.missionId === id);
+
+            const statutLabel = { livre: 'Livré', recurrent: 'Récurrent', en_cours: 'En cours' };
+            const statutBadge = { livre: 'badge-success', recurrent: 'badge-info', en_cours: 'badge-warning' };
+
+            document.getElementById('detailTitle').textContent = `${m.logo || ''} ${m.entreprise}`;
+            document.getElementById('detailBody').innerHTML = `
+                <div style="margin-bottom:20px">
+                    <p><strong>Poste :</strong> ${m.poste}</p>
+                    <p><strong>Période :</strong> ${ERP.formatDate(m.debut)} → ${m.enCours ? "Aujourd'hui" : ERP.formatDate(m.fin)}</p>
+                    <p><strong>Secteur :</strong> ${m.secteur}</p>
+                    <p style="margin-top:8px">${m.description || ''}</p>
+                </div>
+
+                <h4 style="margin-bottom:12px">📋 Livrables (${livrables.length})</h4>
+                <table style="margin-bottom:24px">
+                    <thead><tr><th>Livrable</th><th>Type</th><th>Outils</th><th>Statut</th></tr></thead>
+                    <tbody>
+                        ${livrables.map(l => `<tr>
+                            <td>
+                                <strong>${l.titre}</strong>
+                                <br><span class="text-muted" style="font-size:12px">${l.impact || ''}</span>
+                            </td>
+                            <td><span class="badge badge-gray">${l.type}</span></td>
+                            <td style="font-size:13px">${l.outils}</td>
+                            <td><span class="badge ${statutBadge[l.statut] || 'badge-gray'}">${statutLabel[l.statut] || l.statut}</span></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+
+                ${indicateurs.length > 0 ? `
+                <h4 style="margin-bottom:12px">🎯 Indicateurs d'impact (${indicateurs.length})</h4>
+                <table>
+                    <thead><tr><th>Indicateur</th><th>Avant</th><th>Après</th><th>Tendance</th></tr></thead>
+                    <tbody>
+                        ${indicateurs.map(k => `<tr>
+                            <td><strong>${k.nom}</strong><br><span class="text-muted" style="font-size:12px">${k.description}</span></td>
+                            <td class="text-muted">${k.valeurAvant}</td>
+                            <td class="fw-bold text-success">${k.valeurApres}</td>
+                            <td>${k.tendance === 'hausse' ? '<span class="badge badge-success">↑</span>' : '<span class="badge badge-success">↓ Mieux</span>'}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>` : ''}
+            `;
+            ERP.openModal('detailModal');
+        }
+
+        function openMissionForm(id) {
+            document.getElementById('missionForm').reset();
+            document.getElementById('missionId').value = '';
+            document.getElementById('missionModalTitle').textContent = 'Nouvelle mission';
+            document.getElementById('missionFin').disabled = false;
+            if (id) {
+                const m = ERP.getById('missions', id);
+                if (m) {
+                    document.getElementById('missionModalTitle').textContent = 'Modifier la mission';
+                    document.getElementById('missionId').value = m.id;
+                    document.getElementById('missionEntreprise').value = m.entreprise;
+                    document.getElementById('missionPoste').value = m.poste;
+                    document.getElementById('missionSecteur').value = m.secteur;
+                    document.getElementById('missionVille').value = m.ville || '';
+                    document.getElementById('missionDebut').value = ERP.formatDateInput(m.debut);
+                    document.getElementById('missionFin').value = m.fin ? ERP.formatDateInput(m.fin) : '';
+                    document.getElementById('missionEnCours').checked = m.enCours;
+                    document.getElementById('missionFin').disabled = m.enCours;
+                    document.getElementById('missionLogo').value = m.logo || '';
+                    document.getElementById('missionDescription').value = m.description || '';
+                }
+            }
+            ERP.openModal('missionModal');
+        }
+
+        function editMission(id) { openMissionForm(id); }
+
+        function saveMission(e) {
+            e.preventDefault();
+            const id = document.getElementById('missionId').value;
+            const data = {
+                entreprise: document.getElementById('missionEntreprise').value,
+                poste: document.getElementById('missionPoste').value,
+                secteur: document.getElementById('missionSecteur').value,
+                ville: document.getElementById('missionVille').value,
+                debut: document.getElementById('missionDebut').value,
+                fin: document.getElementById('missionEnCours').checked ? null : document.getElementById('missionFin').value,
+                enCours: document.getElementById('missionEnCours').checked,
+                logo: document.getElementById('missionLogo').value,
+                description: document.getElementById('missionDescription').value,
+            };
+            if (id) {
+                ERP.update('missions', parseInt(id), data);
+                ERP.toast('Mission modifiée');
+            } else {
+                ERP.add('missions', data);
+                ERP.toast('Mission ajoutée');
+            }
+            ERP.closeModal('missionModal');
+            renderMissions();
+        }
+
+        function deleteMission(id) {
+            if (ERP.confirm('Supprimer cette mission et tous ses livrables/indicateurs associés ?')) {
+                ERP.remove('missions', id);
+                // Remove associated livrables & indicateurs
+                const livs = ERP.getAll('livrables').filter(l => l.missionId !== id);
+                ERP.save('livrables', livs);
+                const inds = ERP.getAll('indicateurs').filter(i => i.missionId !== id);
+                ERP.save('indicateurs', inds);
+                ERP.toast('Mission supprimée', 'warning');
+                renderMissions();
+            }
+        }
+
+        renderMissions();
+    </script>
+</body>
+</html>

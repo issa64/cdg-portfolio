@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Livrables</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .piece-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all .15s;
+            text-decoration: none;
+            border: 1px solid #dbeafe;
+        }
+        .piece-badge:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+        }
+        .piece-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 5px;
+            border: 1px dashed #cbd5e1;
+            background: transparent;
+            color: #64748b;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .piece-btn:hover {
+            border-color: #2563eb;
+            color: #2563eb;
+            background: #eff6ff;
+        }
+    </style>
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>📋 Livrables</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="openLivrableForm()">+ Nouveau livrable</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">📋</div>
+                    <div class="kpi-info"><h3 id="kpiTotal">0</h3><p>Total livrables</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon green">✅</div>
+                    <div class="kpi-info"><h3 id="kpiLivres">0</h3><p>Livrés</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon orange">🔄</div>
+                    <div class="kpi-info"><h3 id="kpiRecurrents">0</h3><p>Récurrents</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">📎</div>
+                    <div class="kpi-info"><h3 id="kpiPieces">0</h3><p>Avec pièce jointe</p></div>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <div class="search-box">
+                        <input type="text" class="form-control" placeholder="Rechercher un livrable..." id="searchLivrables" oninput="renderLivrables()">
+                    </div>
+                    <select class="form-control" id="filterMission" onchange="renderLivrables()" style="width:auto"></select>
+                    <select class="form-control" id="filterType" onchange="renderLivrables()" style="width:auto">
+                        <option value="">Tous les types</option>
+                        <option value="Reporting">Reporting</option>
+                        <option value="Budget">Budget</option>
+                        <option value="Analyse des coûts">Analyse des coûts</option>
+                        <option value="Analyse financière">Analyse financière</option>
+                        <option value="Système d'information">Système d'information</option>
+                        <option value="Qualité / SMQ">Qualité / SMQ</option>
+                        <option value="Gestion des stocks">Gestion des stocks</option>
+                        <option value="Étude / Conseil">Étude / Conseil</option>
+                        <option value="Recherche">Recherche</option>
+                    </select>
+                    <select class="form-control" id="filterStatut" onchange="renderLivrables()" style="width:auto">
+                        <option value="">Tous statuts</option>
+                        <option value="livre">Livré</option>
+                        <option value="recurrent">Récurrent</option>
+                        <option value="en_cours">En cours</option>
+                    </select>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportLivrables()">📥 Export CSV</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body no-padding">
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Livrable</th>
+                                    <th>Mission</th>
+                                    <th>Type</th>
+                                    <th>Outils</th>
+                                    <th>Pièce</th>
+                                    <th>Statut</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="livrablesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="pagination" id="livrablesPagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal livrable -->
+    <div class="modal-overlay" id="livrableModal">
+        <div class="modal" style="max-width:650px">
+            <div class="modal-header">
+                <h3 id="livrableModalTitle">Nouveau livrable</h3>
+                <button class="modal-close" onclick="ERP.closeModal('livrableModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="livrableForm" onsubmit="saveLivrable(event)">
+                    <input type="hidden" id="livrableId">
+                    <div class="form-group">
+                        <label>Titre *</label>
+                        <input type="text" class="form-control" id="livrableTitre" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mission *</label>
+                            <select class="form-control" id="livrableMission" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Type *</label>
+                            <select class="form-control" id="livrableType" required>
+                                <option value="Reporting">Reporting</option>
+                                <option value="Budget">Budget</option>
+                                <option value="Analyse des coûts">Analyse des coûts</option>
+                                <option value="Analyse financière">Analyse financière</option>
+                                <option value="Système d'information">Système d'information</option>
+                                <option value="Qualité / SMQ">Qualité / SMQ</option>
+                                <option value="Gestion des stocks">Gestion des stocks</option>
+                                <option value="Étude / Conseil">Étude / Conseil</option>
+                                <option value="Recherche">Recherche</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Statut *</label>
+                            <select class="form-control" id="livrableStatut" required>
+                                <option value="livre">Livré</option>
+                                <option value="recurrent">Récurrent</option>
+                                <option value="en_cours">En cours</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Date de création</label>
+                            <input type="date" class="form-control" id="livrableDateCreation">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Outils utilisés</label>
+                        <input type="text" class="form-control" id="livrableOutils" placeholder="Ex: Excel, Power BI, SAGE X3">
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea class="form-control" id="livrableDescription" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Impact / Résultat mesurable</label>
+                        <input type="text" class="form-control" id="livrableImpact" placeholder="Ex: Réduction du délai de 5j à 2j">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('livrableModal')">Annuler</button>
+                <button class="btn btn-primary" onclick="document.getElementById('livrableForm').requestSubmit()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal détail -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal" style="max-width:700px">
+            <div class="modal-header">
+                <h3 id="detailTitle">Détail</h3>
+                <button class="modal-close" onclick="ERP.closeModal('detailModal')">×</button>
+            </div>
+            <div class="modal-body" id="detailBody"></div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('detailModal')">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pièce jointe (lien Google Drive) -->
+    <div class="modal-overlay" id="pieceModal">
+        <div class="modal" style="max-width:520px">
+            <div class="modal-header">
+                <h3 id="pieceModalTitle">📎 Pièce jointe</h3>
+                <button class="modal-close" onclick="ERP.closeModal('pieceModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" style="margin-bottom:16px" id="pieceInfo"></p>
+
+                <div id="pieceExisting" style="display:none;margin-bottom:20px">
+                    <div style="background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;padding:14px;display:flex;align-items:center;gap:12px">
+                        <span style="font-size:28px">📄</span>
+                        <div style="flex:1;min-width:0">
+                            <div style="font-weight:600;font-size:14px" id="pieceExistingName"></div>
+                            <a id="pieceExistingLink" href="#" target="_blank" style="font-size:12px;color:#2563eb;word-break:break-all"></a>
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="ouvrirPiece()">🔗 Ouvrir</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Nom du fichier *</label>
+                    <input type="text" class="form-control" id="pieceNom" placeholder="Ex: Budget 2024 - DISTRI-FER.xlsx">
+                </div>
+                <div class="form-group">
+                    <label>Lien Google Drive *</label>
+                    <input type="url" class="form-control" id="pieceUrl" placeholder="https://drive.google.com/file/d/...">
+                    <small class="text-muted" style="font-size:11px;margin-top:4px;display:block">Collez le lien de partage Google Drive, OneDrive, Dropbox ou tout autre lien</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('pieceModal')">Annuler</button>
+                <button class="btn btn-danger btn-sm" id="btnDeletePiece" style="display:none" onclick="supprimerPiece()">🗑️ Supprimer</button>
+                <button class="btn btn-primary" onclick="savePiece()">💾 Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('livrables');
+
+        const statutLabel = { livre: 'Livré', recurrent: 'Récurrent', en_cours: 'En cours' };
+        const statutBadge = { livre: 'badge-success', recurrent: 'badge-info', en_cours: 'badge-warning' };
+
+        let livPage = 1;
+        let currentPieceLivrableId = null;
+
+        function initFilters() {
+            const missions = ERP.getAll('missions');
+            document.getElementById('filterMission').innerHTML = '<option value="">Toutes missions</option>' +
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+        }
+
+        function updateKPIs() {
+            const livrables = ERP.getAll('livrables');
+            document.getElementById('kpiTotal').textContent = livrables.length;
+            document.getElementById('kpiLivres').textContent = livrables.filter(l => l.statut === 'livre').length;
+            document.getElementById('kpiRecurrents').textContent = livrables.filter(l => l.statut === 'recurrent').length;
+            document.getElementById('kpiPieces').textContent = livrables.filter(l => l.pieces && l.pieces.length > 0).length;
+        }
+
+        function renderLivrables() {
+            const search = document.getElementById('searchLivrables').value.toLowerCase();
+            const missionId = document.getElementById('filterMission').value;
+            const type = document.getElementById('filterType').value;
+            const statut = document.getElementById('filterStatut').value;
+
+            let livrables = ERP.getAll('livrables');
+            if (missionId) livrables = livrables.filter(l => l.missionId === parseInt(missionId));
+            if (type) livrables = livrables.filter(l => l.type === type);
+            if (statut) livrables = livrables.filter(l => l.statut === statut);
+            if (search) livrables = livrables.filter(l => (l.titre + ' ' + l.description + ' ' + l.outils).toLowerCase().includes(search));
+
+            livrables.sort((a, b) => new Date(b.dateCreation) - new Date(a.dateCreation));
+            const { items, page, total } = ERP.paginate(livrables, livPage);
+
+            document.getElementById('livrablesBody').innerHTML = items.map(l => {
+                const pieces = l.pieces || [];
+                let pieceHtml = '';
+                if (pieces.length > 0) {
+                    pieceHtml = pieces.map((p, idx) => `
+                        <a class="piece-badge" href="${p.url}" target="_blank" title="Ouvrir : ${p.nom}">
+                            📄 ${p.nom}
+                        </a>
+                    `).join('') + `<br><button class="piece-btn" style="margin-top:6px" onclick="openPieceModal(${l.id})">✏️ Modifier</button>`;
+                } else {
+                    pieceHtml = `<button class="piece-btn" onclick="openPieceModal(${l.id})">📎 Pièce</button>`;
+                }
+
+                return `<tr>
+                    <td>
+                        <strong>${l.titre}</strong>
+                        ${l.impact ? `<br><span class="text-muted" style="font-size:12px">↳ ${l.impact}</span>` : ''}
+                    </td>
+                    <td>${getMissionName(l.missionId)}</td>
+                    <td><span class="badge badge-gray">${l.type}</span></td>
+                    <td style="font-size:13px">${l.outils || '-'}</td>
+                    <td style="max-width:200px">${pieceHtml}</td>
+                    <td><span class="badge ${statutBadge[l.statut]}">${statutLabel[l.statut]}</span></td>
+                    <td>
+                        <button class="btn-icon" title="Voir" onclick="viewLivrable(${l.id})">👁️</button>
+                        <button class="btn-icon" title="Modifier" onclick="editLivrable(${l.id})">✏️</button>
+                        <button class="btn-icon" title="Supprimer" onclick="deleteLivrable(${l.id})">🗑️</button>
+                    </td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="7" class="text-center text-muted">Aucun livrable</td></tr>';
+
+            ERP.renderPagination('livrablesPagination', page, total, 'goToPage');
+            updateKPIs();
+        }
+
+        function goToPage(p) { livPage = p; renderLivrables(); }
+
+        // ---- Pièce jointe (lien Drive) ----
+        function openPieceModal(livrableId) {
+            currentPieceLivrableId = livrableId;
+            const l = ERP.getById('livrables', livrableId);
+            if (!l) return;
+
+            document.getElementById('pieceInfo').textContent = `Livrable : ${l.titre}`;
+            document.getElementById('pieceNom').value = '';
+            document.getElementById('pieceUrl').value = '';
+
+            const pieces = l.pieces || [];
+            if (pieces.length > 0) {
+                // Show existing piece (first one)
+                const p = pieces[0];
+                document.getElementById('pieceModalTitle').textContent = '📎 Modifier la pièce jointe';
+                document.getElementById('pieceExisting').style.display = 'block';
+                document.getElementById('pieceExistingName').textContent = p.nom;
+                document.getElementById('pieceExistingLink').textContent = p.url;
+                document.getElementById('pieceExistingLink').href = p.url;
+                document.getElementById('pieceNom').value = p.nom;
+                document.getElementById('pieceUrl').value = p.url;
+                document.getElementById('btnDeletePiece').style.display = '';
+            } else {
+                document.getElementById('pieceModalTitle').textContent = '📎 Ajouter une pièce jointe';
+                document.getElementById('pieceExisting').style.display = 'none';
+                document.getElementById('btnDeletePiece').style.display = 'none';
+            }
+
+            ERP.openModal('pieceModal');
+        }
+
+        function savePiece() {
+            const nom = document.getElementById('pieceNom').value.trim();
+            const url = document.getElementById('pieceUrl').value.trim();
+
+            if (!nom) { ERP.toast('Saisissez un nom de fichier', 'error'); return; }
+            if (!url) { ERP.toast('Collez le lien du fichier', 'error'); return; }
+
+            const l = ERP.getById('livrables', currentPieceLivrableId);
+            if (!l) return;
+
+            const piece = { nom, url, dateAjout: new Date().toISOString() };
+            ERP.update('livrables', currentPieceLivrableId, { pieces: [piece] });
+
+            ERP.toast('Pièce jointe enregistrée');
+            ERP.closeModal('pieceModal');
+            renderLivrables();
+        }
+
+        function supprimerPiece() {
+            if (ERP.confirm('Supprimer cette pièce jointe ?')) {
+                ERP.update('livrables', currentPieceLivrableId, { pieces: [] });
+                ERP.toast('Pièce jointe supprimée', 'warning');
+                ERP.closeModal('pieceModal');
+                renderLivrables();
+            }
+        }
+
+        function ouvrirPiece() {
+            const url = document.getElementById('pieceUrl').value.trim();
+            if (url) window.open(url, '_blank');
+        }
+
+        // ---- Vue détail ----
+        function viewLivrable(id) {
+            const l = ERP.getById('livrables', id);
+            if (!l) return;
+            const m = getMission(l.missionId);
+            const pieces = l.pieces || [];
+
+            let pieceSection = '';
+            if (pieces.length > 0) {
+                pieceSection = `
+                <div style="margin-top:20px">
+                    <h4 style="margin-bottom:10px">📎 Pièce(s) jointe(s)</h4>
+                    ${pieces.map(p => `
+                        <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:#eff6ff;border:1px solid #dbeafe;border-radius:8px;margin-bottom:8px">
+                            <span style="font-size:28px">📄</span>
+                            <div style="flex:1;min-width:0">
+                                <div style="font-weight:600;font-size:14px">${p.nom}</div>
+                                <div class="text-muted" style="font-size:12px;word-break:break-all">${p.url}</div>
+                            </div>
+                            <a href="${p.url}" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none">🔗 Ouvrir fichier</a>
+                        </div>
+                    `).join('')}
+                </div>`;
+            } else {
+                pieceSection = `
+                <div style="margin-top:20px;text-align:center;padding:20px;background:#f8fafc;border-radius:8px">
+                    <p class="text-muted">Aucune pièce jointe</p>
+                    <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="ERP.closeModal('detailModal');openPieceModal(${id})">📎 Ajouter une pièce</button>
+                </div>`;
+            }
+
+            document.getElementById('detailTitle').textContent = l.titre;
+            document.getElementById('detailBody').innerHTML = `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+                    <div><strong>Mission :</strong> ${m ? m.entreprise : '-'}</div>
+                    <div><strong>Type :</strong> <span class="badge badge-gray">${l.type}</span></div>
+                    <div><strong>Statut :</strong> <span class="badge ${statutBadge[l.statut]}">${statutLabel[l.statut]}</span></div>
+                    <div><strong>Date :</strong> ${ERP.formatDate(l.dateCreation)}</div>
+                    <div><strong>Outils :</strong> ${l.outils || '-'}</div>
+                </div>
+                <div style="margin-bottom:16px">
+                    <strong>Description :</strong>
+                    <p style="margin-top:4px;background:#f8fafc;padding:16px;border-radius:6px">${l.description || '-'}</p>
+                </div>
+                ${l.impact ? `<div style="background:var(--success-bg);padding:16px;border-radius:6px;border-left:4px solid var(--success)">
+                    <strong>🎯 Impact mesuré :</strong><br>${l.impact}
+                </div>` : ''}
+                ${pieceSection}
+            `;
+            ERP.openModal('detailModal');
+        }
+
+        // ---- CRUD livrable ----
+        function openLivrableForm(id) {
+            document.getElementById('livrableForm').reset();
+            document.getElementById('livrableId').value = '';
+            document.getElementById('livrableModalTitle').textContent = 'Nouveau livrable';
+
+            const missions = ERP.getAll('missions');
+            document.getElementById('livrableMission').innerHTML =
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+
+            if (id) {
+                const l = ERP.getById('livrables', id);
+                if (l) {
+                    document.getElementById('livrableModalTitle').textContent = 'Modifier le livrable';
+                    document.getElementById('livrableId').value = l.id;
+                    document.getElementById('livrableTitre').value = l.titre;
+                    document.getElementById('livrableMission').value = l.missionId;
+                    document.getElementById('livrableType').value = l.type;
+                    document.getElementById('livrableStatut').value = l.statut;
+                    document.getElementById('livrableDateCreation').value = ERP.formatDateInput(l.dateCreation);
+                    document.getElementById('livrableOutils').value = l.outils || '';
+                    document.getElementById('livrableDescription').value = l.description || '';
+                    document.getElementById('livrableImpact').value = l.impact || '';
+                }
+            }
+            ERP.openModal('livrableModal');
+        }
+
+        function editLivrable(id) { openLivrableForm(id); }
+
+        function saveLivrable(e) {
+            e.preventDefault();
+            const id = document.getElementById('livrableId').value;
+            const data = {
+                titre: document.getElementById('livrableTitre').value,
+                missionId: parseInt(document.getElementById('livrableMission').value),
+                type: document.getElementById('livrableType').value,
+                statut: document.getElementById('livrableStatut').value,
+                dateCreation: document.getElementById('livrableDateCreation').value,
+                outils: document.getElementById('livrableOutils').value,
+                description: document.getElementById('livrableDescription').value,
+                impact: document.getElementById('livrableImpact').value,
+            };
+            if (id) {
+                ERP.update('livrables', parseInt(id), data);
+                ERP.toast('Livrable modifié');
+            } else {
+                ERP.add('livrables', data);
+                ERP.toast('Livrable ajouté');
+            }
+            ERP.closeModal('livrableModal');
+            renderLivrables();
+        }
+
+        function deleteLivrable(id) {
+            if (ERP.confirm('Supprimer ce livrable ?')) {
+                ERP.remove('livrables', id);
+                ERP.toast('Livrable supprimé', 'warning');
+                renderLivrables();
+            }
+        }
+
+        function exportLivrables() {
+            ERP.exportCSV(ERP.getAll('livrables'), [
+                { label: 'Titre', key: 'titre' },
+                { label: 'Mission', key: l => getMissionName(l.missionId) },
+                { label: 'Type', key: 'type' },
+                { label: 'Outils', key: 'outils' },
+                { label: 'Statut', key: l => statutLabel[l.statut] },
+                { label: 'Impact', key: 'impact' },
+                { label: 'Pièce jointe', key: l => (l.pieces && l.pieces[0]) ? l.pieces[0].url : '' },
+                { label: 'Description', key: 'description' },
+            ], 'livrables_cdg.csv');
+        }
+
+        initFilters();
+        renderLivrables();
+    </script>
+</body>
+</html>

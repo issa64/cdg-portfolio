@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Compétences</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>🛠️ Compétences</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="openCompForm()">+ Ajouter compétence</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Radar chart -->
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-header"><h3>Radar des compétences</h3></div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartRadar"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>Par catégorie</h3></div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartCat"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compétences par catégorie -->
+            <div id="compGrid"></div>
+        </div>
+    </div>
+
+    <!-- Modal compétence -->
+    <div class="modal-overlay" id="compModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="compModalTitle">Ajouter compétence</h3>
+                <button class="modal-close" onclick="ERP.closeModal('compModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="compForm" onsubmit="saveComp(event)">
+                    <input type="hidden" id="compId">
+                    <div class="form-group">
+                        <label>Nom *</label>
+                        <input type="text" class="form-control" id="compNom" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Catégorie *</label>
+                            <select class="form-control" id="compCategorie" required>
+                                <option value="Contrôle de gestion">Contrôle de gestion</option>
+                                <option value="BI / Reporting">BI / Reporting</option>
+                                <option value="ERP / SI">ERP / SI</option>
+                                <option value="Qualité">Qualité</option>
+                                <option value="Outils">Outils</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Niveau (1-5) *</label>
+                            <select class="form-control" id="compNiveau" required>
+                                <option value="1">1 - Débutant</option>
+                                <option value="2">2 - Intermédiaire</option>
+                                <option value="3">3 - Confirmé</option>
+                                <option value="4">4 - Avancé</option>
+                                <option value="5">5 - Expert</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input type="text" class="form-control" id="compDescription">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('compModal')">Annuler</button>
+                <button class="btn btn-primary" onclick="document.getElementById('compForm').requestSubmit()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('competences');
+
+        function renderStars(n) {
+            return '●'.repeat(n) + '<span style="color:#e2e8f0">' + '●'.repeat(5 - n) + '</span>';
+        }
+
+        function niveauLabel(n) {
+            const labels = { 1: 'Débutant', 2: 'Intermédiaire', 3: 'Confirmé', 4: 'Avancé', 5: 'Expert' };
+            return labels[n] || '';
+        }
+
+        function niveauColor(n) {
+            if (n >= 5) return '#22c55e';
+            if (n >= 4) return '#2563eb';
+            if (n >= 3) return '#f59e0b';
+            return '#94a3b8';
+        }
+
+        function renderCompetences() {
+            const comps = ERP.getAll('competences');
+
+            // Group by category
+            const grouped = {};
+            comps.forEach(c => {
+                if (!grouped[c.categorie]) grouped[c.categorie] = [];
+                grouped[c.categorie].push(c);
+            });
+
+            const catIcons = {
+                'Contrôle de gestion': '📊',
+                'BI / Reporting': '📈',
+                'ERP / SI': '💻',
+                'Qualité': '✅',
+                'Outils': '🔧'
+            };
+
+            let html = '';
+            for (const [cat, items] of Object.entries(grouped)) {
+                items.sort((a, b) => b.niveau - a.niveau);
+                html += `
+                <div class="card" style="margin-bottom:20px">
+                    <div class="card-header">
+                        <h3>${catIcons[cat] || '📁'} ${cat}</h3>
+                        <span class="text-muted">${items.length} compétence(s)</span>
+                    </div>
+                    <div class="card-body">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
+                            ${items.map(c => `
+                                <div style="border:1px solid var(--border);border-radius:8px;padding:16px;display:flex;justify-content:space-between;align-items:flex-start">
+                                    <div style="flex:1">
+                                        <h4 style="font-size:15px;margin-bottom:6px">${c.nom}</h4>
+                                        <div style="font-size:18px;letter-spacing:3px;color:${niveauColor(c.niveau)};margin-bottom:4px">${renderStars(c.niveau)}</div>
+                                        <span class="badge" style="background:${niveauColor(c.niveau)}22;color:${niveauColor(c.niveau)}">${niveauLabel(c.niveau)}</span>
+                                        ${c.description ? `<p class="text-muted" style="font-size:12px;margin-top:6px">${c.description}</p>` : ''}
+                                    </div>
+                                    <div style="display:flex;gap:4px">
+                                        <button class="btn-icon" style="width:28px;height:28px" onclick="editComp(${c.id})">✏️</button>
+                                        <button class="btn-icon" style="width:28px;height:28px" onclick="deleteComp(${c.id})">🗑️</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            document.getElementById('compGrid').innerHTML = html;
+        }
+
+        function renderCharts() {
+            const comps = ERP.getAll('competences');
+
+            // Radar
+            new Chart(document.getElementById('chartRadar'), {
+                type: 'radar',
+                data: {
+                    labels: comps.map(c => c.nom),
+                    datasets: [{
+                        label: 'Niveau',
+                        data: comps.map(c => c.niveau),
+                        backgroundColor: 'rgba(37,99,235,.2)',
+                        borderColor: '#2563eb',
+                        pointBackgroundColor: '#2563eb',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 5,
+                            ticks: { stepSize: 1, display: false },
+                            pointLabels: { font: { size: 10 } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            // By category - avg
+            const cats = {};
+            const catCounts = {};
+            comps.forEach(c => {
+                cats[c.categorie] = (cats[c.categorie] || 0) + c.niveau;
+                catCounts[c.categorie] = (catCounts[c.categorie] || 0) + 1;
+            });
+            const catAvg = {};
+            for (const k in cats) catAvg[k] = Math.round(cats[k] / catCounts[k] * 10) / 10;
+
+            const colors = ['#2563eb', '#22c55e', '#f59e0b', '#8b5cf6', '#ef4444'];
+            new Chart(document.getElementById('chartCat'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(catAvg),
+                    datasets: [{
+                        label: 'Niveau moyen',
+                        data: Object.values(catAvg),
+                        backgroundColor: colors,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: { x: { beginAtZero: true, max: 5 } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function openCompForm(id) {
+            document.getElementById('compForm').reset();
+            document.getElementById('compId').value = '';
+            document.getElementById('compModalTitle').textContent = 'Ajouter compétence';
+            if (id) {
+                const c = ERP.getById('competences', id);
+                if (c) {
+                    document.getElementById('compModalTitle').textContent = 'Modifier la compétence';
+                    document.getElementById('compId').value = c.id;
+                    document.getElementById('compNom').value = c.nom;
+                    document.getElementById('compCategorie').value = c.categorie;
+                    document.getElementById('compNiveau').value = c.niveau;
+                    document.getElementById('compDescription').value = c.description || '';
+                }
+            }
+            ERP.openModal('compModal');
+        }
+
+        function editComp(id) { openCompForm(id); }
+
+        function saveComp(e) {
+            e.preventDefault();
+            const id = document.getElementById('compId').value;
+            const data = {
+                nom: document.getElementById('compNom').value,
+                categorie: document.getElementById('compCategorie').value,
+                niveau: parseInt(document.getElementById('compNiveau').value),
+                description: document.getElementById('compDescription').value,
+            };
+            if (id) {
+                ERP.update('competences', parseInt(id), data);
+                ERP.toast('Compétence modifiée');
+            } else {
+                ERP.add('competences', data);
+                ERP.toast('Compétence ajoutée');
+            }
+            ERP.closeModal('compModal');
+            renderCompetences();
+        }
+
+        function deleteComp(id) {
+            if (ERP.confirm('Supprimer cette compétence ?')) {
+                ERP.remove('competences', id);
+                ERP.toast('Compétence supprimée', 'warning');
+                renderCompetences();
+            }
+        }
+
+        renderCompetences();
+        renderCharts();
+    </script>
+</body>
+</html>

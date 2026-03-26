@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Indicateurs KPI</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>🎯 Indicateurs KPI</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="openKPIForm()">+ Nouvel indicateur</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">🎯</div>
+                    <div class="kpi-info"><h3 id="kpiTotal">0</h3><p>Indicateurs suivis</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon green">📈</div>
+                    <div class="kpi-info"><h3 id="kpiHausse">0</h3><p>En amélioration</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon orange">📊</div>
+                    <div class="kpi-info"><h3 id="kpiCategories">0</h3><p>Catégories</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">🏢</div>
+                    <div class="kpi-info"><h3 id="kpiMissions">0</h3><p>Missions couvertes</p></div>
+                </div>
+            </div>
+
+            <!-- Chart -->
+            <div class="card" style="margin-bottom:24px">
+                <div class="card-header"><h3>Impacts par catégorie</h3></div>
+                <div class="card-body">
+                    <div class="chart-container" style="height:280px">
+                        <canvas id="chartKPI"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <select class="form-control" id="filterKPIMission" onchange="renderKPIs()" style="width:auto"></select>
+                    <select class="form-control" id="filterKPICat" onchange="renderKPIs()" style="width:auto">
+                        <option value="">Toutes catégories</option>
+                        <option value="Performance">Performance</option>
+                        <option value="Rentabilité">Rentabilité</option>
+                        <option value="Budget">Budget</option>
+                        <option value="Stock">Stock</option>
+                        <option value="SI">SI</option>
+                        <option value="Qualité">Qualité</option>
+                    </select>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportKPIs()">📥 Export CSV</button>
+                </div>
+            </div>
+
+            <!-- KPI Cards display -->
+            <div id="kpiCards"></div>
+        </div>
+    </div>
+
+    <!-- Modal KPI -->
+    <div class="modal-overlay" id="kpiModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="kpiModalTitle">Nouvel indicateur</h3>
+                <button class="modal-close" onclick="ERP.closeModal('kpiModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="kpiForm" onsubmit="saveKPI(event)">
+                    <input type="hidden" id="kpiId">
+                    <div class="form-group">
+                        <label>Nom de l'indicateur *</label>
+                        <input type="text" class="form-control" id="kpiNom" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mission *</label>
+                            <select class="form-control" id="kpiMission" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Catégorie *</label>
+                            <select class="form-control" id="kpiCategorie" required>
+                                <option value="Performance">Performance</option>
+                                <option value="Rentabilité">Rentabilité</option>
+                                <option value="Budget">Budget</option>
+                                <option value="Stock">Stock</option>
+                                <option value="SI">Système d'information</option>
+                                <option value="Qualité">Qualité</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Valeur avant *</label>
+                            <input type="text" class="form-control" id="kpiValeurAvant" required placeholder="Ex: 5 jours, 8%, Non certifié">
+                        </div>
+                        <div class="form-group">
+                            <label>Valeur après *</label>
+                            <input type="text" class="form-control" id="kpiValeurApres" required placeholder="Ex: 2 jours, 1.5%, Certifié">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Unité</label>
+                            <input type="text" class="form-control" id="kpiUnite" placeholder="jours, %, points...">
+                        </div>
+                        <div class="form-group">
+                            <label>Tendance</label>
+                            <select class="form-control" id="kpiTendance">
+                                <option value="hausse">↑ Hausse (positif)</option>
+                                <option value="baisse">↓ Baisse (positif)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea class="form-control" id="kpiDescription" rows="2"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('kpiModal')">Annuler</button>
+                <button class="btn btn-primary" onclick="document.getElementById('kpiForm').requestSubmit()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('indicateurs');
+
+        function initFilters() {
+            const missions = ERP.getAll('missions');
+            document.getElementById('filterKPIMission').innerHTML = '<option value="">Toutes missions</option>' +
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+        }
+
+        function updateKPIs() {
+            const kpis = ERP.getAll('indicateurs');
+            document.getElementById('kpiTotal').textContent = kpis.length;
+            document.getElementById('kpiHausse').textContent = kpis.length; // All are improvements
+            document.getElementById('kpiCategories').textContent = new Set(kpis.map(k => k.categorie)).size;
+            document.getElementById('kpiMissions').textContent = new Set(kpis.map(k => k.missionId)).size;
+        }
+
+        function renderChart() {
+            const kpis = ERP.getAll('indicateurs');
+            const cats = {};
+            kpis.forEach(k => cats[k.categorie] = (cats[k.categorie] || 0) + 1);
+
+            const colors = ['#2563eb', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+            new Chart(document.getElementById('chartKPI'), {
+                type: 'polarArea',
+                data: {
+                    labels: Object.keys(cats),
+                    datasets: [{
+                        data: Object.values(cats),
+                        backgroundColor: colors.map(c => c + '99')
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+        }
+
+        function renderKPIs() {
+            const missionId = document.getElementById('filterKPIMission').value;
+            const cat = document.getElementById('filterKPICat').value;
+            let kpis = ERP.getAll('indicateurs');
+
+            if (missionId) kpis = kpis.filter(k => k.missionId === parseInt(missionId));
+            if (cat) kpis = kpis.filter(k => k.categorie === cat);
+
+            // Group by mission
+            const grouped = {};
+            kpis.forEach(k => {
+                const name = getMissionName(k.missionId);
+                if (!grouped[name]) grouped[name] = [];
+                grouped[name].push(k);
+            });
+
+            let html = '';
+            for (const [mission, items] of Object.entries(grouped)) {
+                html += `<div class="card" style="margin-bottom:20px">
+                    <div class="card-header"><h3>🏢 ${mission}</h3><span class="text-muted">${items.length} indicateur(s)</span></div>
+                    <div class="card-body">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">
+                            ${items.map(k => `
+                                <div style="border:1px solid var(--border);border-radius:8px;padding:16px;position:relative">
+                                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+                                        <span class="badge badge-gray">${k.categorie}</span>
+                                        <div>
+                                            <button class="btn-icon" style="width:28px;height:28px" onclick="editKPI(${k.id})">✏️</button>
+                                            <button class="btn-icon" style="width:28px;height:28px" onclick="deleteKPI(${k.id})">🗑️</button>
+                                        </div>
+                                    </div>
+                                    <h4 style="margin-bottom:12px;font-size:15px">${k.nom}</h4>
+                                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+                                        <div style="text-align:center;padding:8px 16px;background:#fef2f2;border-radius:6px;flex:1">
+                                            <div class="text-muted" style="font-size:11px">AVANT</div>
+                                            <div style="font-size:16px;font-weight:700;color:#dc2626">${k.valeurAvant}</div>
+                                        </div>
+                                        <div style="font-size:24px">${k.tendance === 'hausse' ? '→' : '→'}</div>
+                                        <div style="text-align:center;padding:8px 16px;background:var(--success-bg);border-radius:6px;flex:1">
+                                            <div class="text-muted" style="font-size:11px">APRÈS</div>
+                                            <div style="font-size:16px;font-weight:700;color:#15803d">${k.valeurApres}</div>
+                                        </div>
+                                    </div>
+                                    <p class="text-muted" style="font-size:12px">${k.description || ''}</p>
+                                    <div style="margin-top:8px">
+                                        ${k.tendance === 'hausse'
+                                            ? '<span class="badge badge-success">↑ Amélioration</span>'
+                                            : '<span class="badge badge-success">↓ Réduction</span>'}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            document.getElementById('kpiCards').innerHTML = html || '<div class="empty-state"><div class="icon">🎯</div><p>Aucun indicateur</p></div>';
+            updateKPIs();
+        }
+
+        function openKPIForm(id) {
+            document.getElementById('kpiForm').reset();
+            document.getElementById('kpiId').value = '';
+            document.getElementById('kpiModalTitle').textContent = 'Nouvel indicateur';
+
+            const missions = ERP.getAll('missions');
+            document.getElementById('kpiMission').innerHTML =
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+
+            if (id) {
+                const k = ERP.getById('indicateurs', id);
+                if (k) {
+                    document.getElementById('kpiModalTitle').textContent = 'Modifier l\'indicateur';
+                    document.getElementById('kpiId').value = k.id;
+                    document.getElementById('kpiNom').value = k.nom;
+                    document.getElementById('kpiMission').value = k.missionId;
+                    document.getElementById('kpiCategorie').value = k.categorie;
+                    document.getElementById('kpiValeurAvant').value = k.valeurAvant;
+                    document.getElementById('kpiValeurApres').value = k.valeurApres;
+                    document.getElementById('kpiUnite').value = k.unite || '';
+                    document.getElementById('kpiTendance').value = k.tendance;
+                    document.getElementById('kpiDescription').value = k.description || '';
+                }
+            }
+            ERP.openModal('kpiModal');
+        }
+
+        function editKPI(id) { openKPIForm(id); }
+
+        function saveKPI(e) {
+            e.preventDefault();
+            const id = document.getElementById('kpiId').value;
+            const data = {
+                nom: document.getElementById('kpiNom').value,
+                missionId: parseInt(document.getElementById('kpiMission').value),
+                categorie: document.getElementById('kpiCategorie').value,
+                valeurAvant: document.getElementById('kpiValeurAvant').value,
+                valeurApres: document.getElementById('kpiValeurApres').value,
+                unite: document.getElementById('kpiUnite').value,
+                tendance: document.getElementById('kpiTendance').value,
+                description: document.getElementById('kpiDescription').value,
+            };
+            if (id) {
+                ERP.update('indicateurs', parseInt(id), data);
+                ERP.toast('Indicateur modifié');
+            } else {
+                ERP.add('indicateurs', data);
+                ERP.toast('Indicateur ajouté');
+            }
+            ERP.closeModal('kpiModal');
+            renderKPIs();
+            renderChart();
+        }
+
+        function deleteKPI(id) {
+            if (ERP.confirm('Supprimer cet indicateur ?')) {
+                ERP.remove('indicateurs', id);
+                ERP.toast('Indicateur supprimé', 'warning');
+                renderKPIs();
+            }
+        }
+
+        function exportKPIs() {
+            ERP.exportCSV(ERP.getAll('indicateurs'), [
+                { label: 'Indicateur', key: 'nom' },
+                { label: 'Mission', key: k => getMissionName(k.missionId) },
+                { label: 'Catégorie', key: 'categorie' },
+                { label: 'Avant', key: 'valeurAvant' },
+                { label: 'Après', key: 'valeurApres' },
+                { label: 'Tendance', key: 'tendance' },
+                { label: 'Description', key: 'description' },
+            ], 'indicateurs_kpi.csv');
+        }
+
+        initFilters();
+        renderKPIs();
+        renderChart();
+    </script>
+</body>
+</html>

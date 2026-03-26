@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Documents & Modèles</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .doc-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            transition: all .2s;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .doc-card:hover { box-shadow: var(--shadow-lg); border-color: #93c5fd; }
+        .doc-header { display: flex; align-items: flex-start; gap: 14px; }
+        .doc-icon { font-size: 40px; line-height: 1; }
+        .doc-info { flex: 1; min-width: 0; }
+        .doc-info h4 { font-size: 15px; margin-bottom: 4px; }
+        .doc-meta { font-size: 12px; color: var(--text-light); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .doc-actions { display: flex; gap: 8px; margin-top: auto; }
+    </style>
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>📁 Documents & Modèles</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="openDocForm()">+ Ajouter un document</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">📁</div>
+                    <div class="kpi-info"><h3 id="kpiTotal">0</h3><p>Documents référencés</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon green">🏢</div>
+                    <div class="kpi-info"><h3 id="kpiMissions">0</h3><p>Missions couvertes</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon orange">📊</div>
+                    <div class="kpi-info"><h3 id="kpiCategories">0</h3><p>Catégories</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">📋</div>
+                    <div class="kpi-info"><h3 id="kpiLinked">0</h3><p>Liés à un livrable</p></div>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <div class="search-box">
+                        <input type="text" class="form-control" placeholder="Rechercher..." id="searchDocs" oninput="renderDocuments()">
+                    </div>
+                    <select class="form-control" id="filterDocMission" onchange="renderDocuments()" style="width:auto"></select>
+                    <select class="form-control" id="filterDocCat" onchange="renderDocuments()" style="width:auto">
+                        <option value="">Toutes catégories</option>
+                        <option value="Modèle">Modèle / Template</option>
+                        <option value="Rapport">Rapport</option>
+                        <option value="Dashboard">Dashboard</option>
+                        <option value="Procédure">Procédure</option>
+                        <option value="Budget">Budget</option>
+                        <option value="Analyse">Analyse</option>
+                        <option value="Présentation">Présentation</option>
+                        <option value="Autre">Autre</option>
+                    </select>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportDocs()">📥 Export CSV</button>
+                </div>
+            </div>
+
+            <div id="documentsGrid"></div>
+        </div>
+    </div>
+
+    <!-- Modal document -->
+    <div class="modal-overlay" id="docModal">
+        <div class="modal" style="max-width:550px">
+            <div class="modal-header">
+                <h3 id="docModalTitle">Ajouter un document</h3>
+                <button class="modal-close" onclick="ERP.closeModal('docModal')">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="docForm" onsubmit="saveDoc(event)">
+                    <input type="hidden" id="docId">
+                    <div class="form-group">
+                        <label>Nom du document *</label>
+                        <input type="text" class="form-control" id="docNom" required placeholder="Ex: Modèle Budget Annuel">
+                    </div>
+                    <div class="form-group">
+                        <label>Lien du fichier (Google Drive, OneDrive, Dropbox...) *</label>
+                        <input type="url" class="form-control" id="docUrl" required placeholder="https://drive.google.com/file/d/...">
+                        <small class="text-muted" style="font-size:11px;margin-top:4px;display:block">Collez le lien de partage du fichier</small>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Catégorie *</label>
+                            <select class="form-control" id="docCategorie" required>
+                                <option value="Modèle">Modèle / Template</option>
+                                <option value="Rapport">Rapport</option>
+                                <option value="Dashboard">Dashboard</option>
+                                <option value="Procédure">Procédure</option>
+                                <option value="Budget">Budget</option>
+                                <option value="Analyse">Analyse</option>
+                                <option value="Présentation">Présentation</option>
+                                <option value="Autre">Autre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Mission</label>
+                            <select class="form-control" id="docMission"></select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Lié au livrable</label>
+                            <select class="form-control" id="docLivrable"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Format du fichier</label>
+                            <select class="form-control" id="docFormat">
+                                <option value="excel">Excel (.xlsx)</option>
+                                <option value="pdf">PDF</option>
+                                <option value="word">Word (.docx)</option>
+                                <option value="powerpoint">PowerPoint (.pptx)</option>
+                                <option value="image">Image</option>
+                                <option value="autre">Autre</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea class="form-control" id="docDescription" rows="2" placeholder="Brève description..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="ERP.closeModal('docModal')">Annuler</button>
+                <button class="btn btn-primary" onclick="document.getElementById('docForm').requestSubmit()">💾 Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('documents');
+
+        const formatIcons = { excel: '📗', pdf: '📕', word: '📘', powerpoint: '📙', image: '🖼️', autre: '📄' };
+        const formatLabels = { excel: 'Excel', pdf: 'PDF', word: 'Word', powerpoint: 'PowerPoint', image: 'Image', autre: 'Autre' };
+        const catBadge = { 'Modèle': 'badge-info', 'Rapport': 'badge-success', 'Dashboard': 'badge-warning', 'Procédure': 'badge-gray', 'Budget': 'badge-success', 'Analyse': 'badge-info', 'Présentation': 'badge-warning', 'Autre': 'badge-gray' };
+
+        function initFilters() {
+            const missions = ERP.getAll('missions');
+            const livrables = ERP.getAll('livrables');
+
+            document.getElementById('filterDocMission').innerHTML = '<option value="">Toutes missions</option>' +
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+
+            document.getElementById('docMission').innerHTML = '<option value="">-- Aucune --</option>' +
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+
+            document.getElementById('docLivrable').innerHTML = '<option value="">-- Aucun --</option>' +
+                livrables.map(l => `<option value="${l.id}">${l.titre}</option>`).join('');
+        }
+
+        function updateKPIs() {
+            const docs = ERP.getAll('documents');
+            document.getElementById('kpiTotal').textContent = docs.length;
+            document.getElementById('kpiMissions').textContent = new Set(docs.map(d => d.missionId).filter(Boolean)).size;
+            document.getElementById('kpiCategories').textContent = new Set(docs.map(d => d.categorie)).size;
+            document.getElementById('kpiLinked').textContent = docs.filter(d => d.livrableId).length;
+        }
+
+        function renderDocuments() {
+            const search = document.getElementById('searchDocs').value.toLowerCase();
+            const missionId = document.getElementById('filterDocMission').value;
+            const cat = document.getElementById('filterDocCat').value;
+
+            let docs = ERP.getAll('documents');
+            if (missionId) docs = docs.filter(d => d.missionId === parseInt(missionId));
+            if (cat) docs = docs.filter(d => d.categorie === cat);
+            if (search) docs = docs.filter(d => (d.nom + ' ' + d.description + ' ' + d.categorie).toLowerCase().includes(search));
+
+            docs.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+            if (docs.length === 0) {
+                document.getElementById('documentsGrid').innerHTML = `
+                    <div class="card"><div class="card-body">
+                        <div class="empty-state">
+                            <div class="icon">📂</div>
+                            <p>Aucun document référencé</p>
+                            <button class="btn btn-primary" onclick="openDocForm()">+ Ajouter un document</button>
+                        </div>
+                    </div></div>`;
+                updateKPIs();
+                return;
+            }
+
+            // Group by mission
+            const grouped = {};
+            docs.forEach(d => {
+                const name = d.missionId ? getMissionName(d.missionId) : 'Non classé';
+                if (!grouped[name]) grouped[name] = [];
+                grouped[name].push(d);
+            });
+
+            let html = '';
+            for (const [mission, items] of Object.entries(grouped)) {
+                html += `
+                <div class="card" style="margin-bottom:20px">
+                    <div class="card-header"><h3>🏢 ${mission}</h3><span class="text-muted">${items.length} document(s)</span></div>
+                    <div class="card-body">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px">
+                            ${items.map(d => {
+                                const livrable = d.livrableId ? ERP.getById('livrables', d.livrableId) : null;
+                                return `
+                                <div class="doc-card">
+                                    <div class="doc-header">
+                                        <div class="doc-icon">${formatIcons[d.format] || '📄'}</div>
+                                        <div class="doc-info">
+                                            <h4>${d.nom}</h4>
+                                            <div class="doc-meta">
+                                                <span class="badge ${catBadge[d.categorie] || 'badge-gray'}">${d.categorie}</span>
+                                                <span>${formatLabels[d.format] || 'Fichier'}</span>
+                                                <span>${ERP.formatDate(d.createdAt)}</span>
+                                            </div>
+                                            ${livrable ? `<div style="font-size:11px;margin-top:4px;color:var(--primary)">📋 ${livrable.titre}</div>` : ''}
+                                            ${d.description ? `<div style="font-size:12px;margin-top:4px;color:var(--text-light)">${d.description}</div>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="doc-actions">
+                                        <a href="${d.url}" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none">🔗 Ouvrir fichier</a>
+                                        <button class="btn btn-outline btn-sm" onclick="editDoc(${d.id})">✏️ Modifier</button>
+                                        <button class="btn btn-outline btn-sm" onclick="deleteDoc(${d.id})">🗑️</button>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            document.getElementById('documentsGrid').innerHTML = html;
+            updateKPIs();
+        }
+
+        function openDocForm(id) {
+            document.getElementById('docForm').reset();
+            document.getElementById('docId').value = '';
+            document.getElementById('docModalTitle').textContent = 'Ajouter un document';
+            initFilters();
+
+            if (id) {
+                const d = ERP.getById('documents', id);
+                if (d) {
+                    document.getElementById('docModalTitle').textContent = 'Modifier le document';
+                    document.getElementById('docId').value = d.id;
+                    document.getElementById('docNom').value = d.nom;
+                    document.getElementById('docUrl').value = d.url;
+                    document.getElementById('docCategorie').value = d.categorie;
+                    document.getElementById('docMission').value = d.missionId || '';
+                    document.getElementById('docLivrable').value = d.livrableId || '';
+                    document.getElementById('docFormat').value = d.format || 'autre';
+                    document.getElementById('docDescription').value = d.description || '';
+                }
+            }
+            ERP.openModal('docModal');
+        }
+
+        function editDoc(id) { openDocForm(id); }
+
+        function saveDoc(e) {
+            e.preventDefault();
+            const id = document.getElementById('docId').value;
+            const data = {
+                nom: document.getElementById('docNom').value,
+                url: document.getElementById('docUrl').value,
+                categorie: document.getElementById('docCategorie').value,
+                missionId: parseInt(document.getElementById('docMission').value) || null,
+                livrableId: parseInt(document.getElementById('docLivrable').value) || null,
+                format: document.getElementById('docFormat').value,
+                description: document.getElementById('docDescription').value,
+            };
+            if (id) {
+                ERP.update('documents', parseInt(id), data);
+                ERP.toast('Document modifié');
+            } else {
+                ERP.add('documents', data);
+                ERP.toast('Document ajouté');
+            }
+            ERP.closeModal('docModal');
+            renderDocuments();
+        }
+
+        function deleteDoc(id) {
+            if (ERP.confirm('Supprimer ce document ?')) {
+                ERP.remove('documents', id);
+                ERP.toast('Document supprimé', 'warning');
+                renderDocuments();
+            }
+        }
+
+        function exportDocs() {
+            ERP.exportCSV(ERP.getAll('documents'), [
+                { label: 'Nom', key: 'nom' },
+                { label: 'Lien', key: 'url' },
+                { label: 'Catégorie', key: 'categorie' },
+                { label: 'Mission', key: d => d.missionId ? getMissionName(d.missionId) : '' },
+                { label: 'Format', key: 'format' },
+                { label: 'Description', key: 'description' },
+            ], 'documents_cdg.csv');
+        }
+
+        initFilters();
+        renderDocuments();
+    </script>
+</body>
+</html>

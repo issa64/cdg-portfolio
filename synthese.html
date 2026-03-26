@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Synthèse</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>📄 Synthèse / Export</h2>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="printSynthese()">🖨️ Imprimer</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <label style="font-size:14px;font-weight:600">Générer pour :</label>
+                    <select class="form-control" id="synthMission" onchange="renderSynthese()" style="width:auto">
+                        <option value="all">Toutes les missions</option>
+                    </select>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportAll()">📥 Export CSV complet</button>
+                    <button class="btn btn-success btn-sm" onclick="resetData()">🔄 Réinitialiser données démo</button>
+                </div>
+            </div>
+
+            <div class="card" id="syntheseCard">
+                <div class="card-body" id="syntheseBody" style="max-width:900px;margin:0 auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('synthese');
+
+        function initFilters() {
+            const missions = ERP.getAll('missions');
+            const sel = document.getElementById('synthMission');
+            sel.innerHTML = '<option value="all">Toutes les missions</option>' +
+                missions.map(m => `<option value="${m.id}">${m.entreprise}</option>`).join('');
+        }
+
+        function renderSynthese() {
+            const missionFilter = document.getElementById('synthMission').value;
+            let missions = ERP.getAll('missions');
+            const allLivrables = ERP.getAll('livrables');
+            const allKPIs = ERP.getAll('indicateurs');
+            const competences = ERP.getAll('competences');
+
+            if (missionFilter !== 'all') {
+                missions = missions.filter(m => m.id === parseInt(missionFilter));
+            }
+
+            const statutLabel = { livre: 'Livré', recurrent: 'Récurrent', en_cours: 'En cours' };
+
+            let html = `
+                <div style="text-align:center;margin-bottom:32px;padding-bottom:24px;border-bottom:2px solid var(--border)">
+                    <h1 style="font-size:28px;color:var(--primary);margin-bottom:4px">Issa Gueltaoui</h1>
+                    <h2 style="font-size:18px;font-weight:400;color:var(--text-light)">Contrôleur de Gestion</h2>
+                    <p class="text-muted" style="margin-top:8px;font-size:13px">
+                        issagueltaoui@gmail.com · +212 654 900 643 · Casablanca, Maroc
+                    </p>
+                </div>
+
+                <div style="margin-bottom:32px">
+                    <h3 style="color:var(--primary);border-bottom:2px solid var(--primary);padding-bottom:8px;margin-bottom:16px">
+                        📊 Synthèse des réalisations
+                    </h3>
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px">
+                        <div style="text-align:center;padding:16px;background:var(--primary-light);border-radius:8px">
+                            <div style="font-size:28px;font-weight:700;color:var(--primary)">${missions.length}</div>
+                            <div style="font-size:12px;color:var(--text-light)">Mission(s)</div>
+                        </div>
+                        <div style="text-align:center;padding:16px;background:var(--success-bg);border-radius:8px">
+                            <div style="font-size:28px;font-weight:700;color:var(--success)">${allLivrables.filter(l => missions.some(m => m.id === l.missionId)).length}</div>
+                            <div style="font-size:12px;color:var(--text-light)">Livrable(s)</div>
+                        </div>
+                        <div style="text-align:center;padding:16px;background:var(--warning-bg);border-radius:8px">
+                            <div style="font-size:28px;font-weight:700;color:var(--warning)">${allKPIs.filter(k => missions.some(m => m.id === k.missionId)).length}</div>
+                            <div style="font-size:12px;color:var(--text-light)">KPI(s) d'impact</div>
+                        </div>
+                        <div style="text-align:center;padding:16px;background:var(--info-bg);border-radius:8px">
+                            <div style="font-size:28px;font-weight:700;color:var(--info)">${competences.length}</div>
+                            <div style="font-size:12px;color:var(--text-light)">Compétence(s)</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Par mission
+            missions.sort((a, b) => new Date(b.debut) - new Date(a.debut));
+            missions.forEach(m => {
+                const livrables = allLivrables.filter(l => l.missionId === m.id);
+                const kpis = allKPIs.filter(k => k.missionId === m.id);
+
+                html += `
+                <div style="margin-bottom:32px;page-break-inside:avoid">
+                    <h3 style="color:var(--primary);border-bottom:2px solid var(--primary);padding-bottom:8px;margin-bottom:16px">
+                        ${m.logo || '🏢'} ${m.entreprise}
+                        <span style="font-weight:400;font-size:14px;color:var(--text-light);float:right">
+                            ${m.poste} · ${ERP.formatDate(m.debut)} → ${m.enCours ? "Aujourd'hui" : ERP.formatDate(m.fin)}
+                        </span>
+                    </h3>
+                    <p style="margin-bottom:16px;font-size:14px">${m.description || ''}</p>
+
+                    ${livrables.length > 0 ? `
+                    <h4 style="margin-bottom:8px">📋 Livrables (${livrables.length})</h4>
+                    <table style="margin-bottom:16px">
+                        <thead><tr><th>Livrable</th><th>Type</th><th>Outils</th><th>Statut</th><th>Impact</th></tr></thead>
+                        <tbody>
+                            ${livrables.map(l => `<tr>
+                                <td><strong>${l.titre}</strong></td>
+                                <td>${l.type}</td>
+                                <td style="font-size:12px">${l.outils || '-'}</td>
+                                <td>${statutLabel[l.statut] || l.statut}</td>
+                                <td style="font-size:12px;color:var(--success)">${l.impact || '-'}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>` : ''}
+
+                    ${kpis.length > 0 ? `
+                    <h4 style="margin-bottom:8px">🎯 Indicateurs d'impact (${kpis.length})</h4>
+                    <table style="margin-bottom:16px">
+                        <thead><tr><th>Indicateur</th><th>Avant</th><th>Après</th><th>Description</th></tr></thead>
+                        <tbody>
+                            ${kpis.map(k => `<tr>
+                                <td><strong>${k.nom}</strong></td>
+                                <td style="color:#dc2626">${k.valeurAvant}</td>
+                                <td style="color:#15803d;font-weight:700">${k.valeurApres}</td>
+                                <td style="font-size:12px">${k.description || ''}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>` : ''}
+                </div>`;
+            });
+
+            // Compétences
+            if (missionFilter === 'all') {
+                const grouped = {};
+                competences.forEach(c => {
+                    if (!grouped[c.categorie]) grouped[c.categorie] = [];
+                    grouped[c.categorie].push(c);
+                });
+
+                html += `
+                <div style="margin-bottom:32px;page-break-inside:avoid">
+                    <h3 style="color:var(--primary);border-bottom:2px solid var(--primary);padding-bottom:8px;margin-bottom:16px">
+                        🛠️ Matrice de compétences
+                    </h3>
+                    ${Object.entries(grouped).map(([cat, items]) => `
+                        <h4 style="margin:12px 0 8px">${cat}</h4>
+                        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+                            ${items.sort((a,b) => b.niveau - a.niveau).map(c => `
+                                <div style="padding:8px 14px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+                                    <strong>${c.nom}</strong>
+                                    <span style="color:${c.niveau >= 4 ? '#22c55e' : c.niveau >= 3 ? '#f59e0b' : '#94a3b8'};margin-left:6px">
+                                        ${'●'.repeat(c.niveau)}${'○'.repeat(5 - c.niveau)}
+                                    </span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `).join('')}
+                </div>`;
+            }
+
+            // Footer
+            html += `
+                <div style="text-align:center;padding-top:24px;border-top:1px solid var(--border);color:var(--text-light);font-size:12px">
+                    Document généré le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    · CDG Portfolio - Issa Gueltaoui
+                </div>
+            `;
+
+            document.getElementById('syntheseBody').innerHTML = html;
+        }
+
+        function printSynthese() {
+            const content = document.getElementById('syntheseBody').innerHTML;
+            const win = window.open('', '_blank');
+            win.document.write(`<html><head><title>Synthèse CDG - Issa Gueltaoui</title>
+                <style>
+                    body { padding: 32px; font-family: 'Segoe UI', sans-serif; color: #1e293b; font-size: 13px; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+                    th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 12px; }
+                    th { font-weight: 600; text-transform: uppercase; color: #64748b; font-size: 11px; border-bottom: 2px solid #e2e8f0; }
+                    h1, h2, h3, h4 { margin: 0; }
+                    strong { font-weight: 600; }
+                    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+                    @media print { body { padding: 16px; } }
+                </style>
+            </head><body>${content}</body></html>`);
+            win.document.close();
+            setTimeout(() => win.print(), 500);
+        }
+
+        function exportAll() {
+            // Export all livrables
+            const livrables = ERP.getAll('livrables');
+            ERP.exportCSV(livrables, [
+                { label: 'Mission', key: l => getMissionName(l.missionId) },
+                { label: 'Titre', key: 'titre' },
+                { label: 'Type', key: 'type' },
+                { label: 'Outils', key: 'outils' },
+                { label: 'Statut', key: 'statut' },
+                { label: 'Impact', key: 'impact' },
+                { label: 'Description', key: 'description' },
+            ], 'synthese_livrables_cdg.csv');
+        }
+
+        function resetData() {
+            if (ERP.confirm('Réinitialiser toutes les données avec les données de démonstration ? Cela supprimera vos modifications.')) {
+                localStorage.removeItem('cdg_initialized');
+                localStorage.removeItem('cdg_missions');
+                localStorage.removeItem('cdg_livrables');
+                localStorage.removeItem('cdg_competences');
+                localStorage.removeItem('cdg_indicateurs');
+                ERP.initDemoData();
+                ERP.toast('Données réinitialisées');
+                renderSynthese();
+            }
+        }
+
+        initFilters();
+        renderSynthese();
+    </script>
+</body>
+</html>

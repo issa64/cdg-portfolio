@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDG Portfolio - Tableau de bord</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <div id="sidebarContainer"></div>
+
+    <div class="main">
+        <div class="topbar">
+            <button class="menu-toggle" onclick="ERP.toggleSidebar()">☰</button>
+            <h2>📊 Tableau de bord</h2>
+            <div class="topbar-actions">
+                <span class="text-muted" id="currentDate"></span>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- KPIs -->
+            <div class="kpi-grid" id="kpiGrid"></div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-header"><h3>Livrables par mission</h3></div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartMissions"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>Répartition par type de livrable</h3></div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chartTypes"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Parcours timeline -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>Parcours professionnel</h3>
+                </div>
+                <div class="card-body">
+                    <div id="timeline"></div>
+                </div>
+            </div>
+
+            <!-- Derniers livrables & KPIs -->
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Derniers livrables</h3>
+                        <a href="livrables.html" class="btn btn-outline btn-sm">Voir tout →</a>
+                    </div>
+                    <div class="card-body no-padding">
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>Livrable</th><th>Mission</th><th>Type</th><th>Statut</th></tr></thead>
+                                <tbody id="recentLivrables"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Impacts clés</h3>
+                        <a href="indicateurs.html" class="btn btn-outline btn-sm">Voir tout →</a>
+                    </div>
+                    <div class="card-body no-padding">
+                        <div class="table-wrapper">
+                            <table>
+                                <thead><tr><th>Indicateur</th><th>Avant</th><th>Après</th><th>Tendance</th></tr></thead>
+                                <tbody id="topKPIs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('sidebarContainer').innerHTML = renderSidebar('dashboard');
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+        function loadDashboard() {
+            const missions = ERP.getAll('missions');
+            const livrables = ERP.getAll('livrables');
+            const competences = ERP.getAll('competences');
+            const indicateurs = ERP.getAll('indicateurs');
+
+            const activeMission = missions.find(m => m.enCours);
+            const yearsExp = Math.round((new Date() - new Date('2021-10-01')) / (365.25*24*60*60*1000) * 10) / 10;
+
+            // KPIs
+            document.getElementById('kpiGrid').innerHTML = `
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">🏢</div>
+                    <div class="kpi-info"><h3>${missions.length}</h3><p>Missions réalisées</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon green">📋</div>
+                    <div class="kpi-info"><h3>${livrables.length}</h3><p>Livrables produits</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon orange">🎯</div>
+                    <div class="kpi-info"><h3>${indicateurs.length}</h3><p>KPIs d'impact mesurés</p></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon blue">⏱️</div>
+                    <div class="kpi-info"><h3>${yearsExp}+ ans</h3><p>d'expérience</p></div>
+                </div>
+            `;
+
+            // Timeline
+            document.getElementById('timeline').innerHTML = missions.map(m => `
+                <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border)">
+                    <div style="font-size:32px">${m.logo}</div>
+                    <div style="flex:1">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                            <div>
+                                <strong style="font-size:16px">${m.entreprise}</strong>
+                                <span class="badge ${m.enCours ? 'badge-success' : 'badge-gray'}" style="margin-left:8px">${m.enCours ? 'En cours' : 'Terminée'}</span>
+                            </div>
+                            <span class="text-muted" style="font-size:13px">${ERP.formatDate(m.debut)} → ${m.enCours ? "Aujourd'hui" : ERP.formatDate(m.fin)}</span>
+                        </div>
+                        <p class="text-muted" style="font-size:13px;margin-top:4px">${m.poste} — ${m.ville} | ${m.secteur}</p>
+                        <p style="font-size:13px;margin-top:6px">${livrables.filter(l => l.missionId === m.id).length} livrables · ${indicateurs.filter(i => i.missionId === m.id).length} indicateurs d'impact</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // Recent livrables
+            const statutLabel = { livre: 'Livré', recurrent: 'Récurrent', en_cours: 'En cours' };
+            const statutBadge = { livre: 'badge-success', recurrent: 'badge-info', en_cours: 'badge-warning' };
+            const recent = [...livrables].sort((a,b) => new Date(b.dateCreation) - new Date(a.dateCreation)).slice(0, 5);
+            document.getElementById('recentLivrables').innerHTML = recent.map(l => `
+                <tr>
+                    <td><strong>${l.titre}</strong></td>
+                    <td>${getMissionName(l.missionId)}</td>
+                    <td><span class="badge badge-gray">${l.type}</span></td>
+                    <td><span class="badge ${statutBadge[l.statut] || 'badge-gray'}">${statutLabel[l.statut] || l.statut}</span></td>
+                </tr>
+            `).join('');
+
+            // Top KPIs
+            document.getElementById('topKPIs').innerHTML = indicateurs.slice(0, 5).map(k => `
+                <tr>
+                    <td><strong>${k.nom}</strong></td>
+                    <td class="text-muted">${k.valeurAvant}</td>
+                    <td class="fw-bold ${k.tendance === 'hausse' ? 'text-success' : 'text-success'}">${k.valeurApres}</td>
+                    <td>${k.tendance === 'hausse' ? '<span class="badge badge-success">↑ Hausse</span>' : '<span class="badge badge-success">↓ Amélioration</span>'}</td>
+                </tr>
+            `).join('');
+
+            // Charts
+            renderCharts(missions, livrables);
+        }
+
+        function renderCharts(missions, livrables) {
+            // Livrables par mission
+            const missionLabels = missions.map(m => m.entreprise);
+            const missionCounts = missions.map(m => livrables.filter(l => l.missionId === m.id).length);
+            const colors = ['#2563eb', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899'];
+
+            new Chart(document.getElementById('chartMissions'), {
+                type: 'bar',
+                data: {
+                    labels: missionLabels,
+                    datasets: [{
+                        label: 'Livrables',
+                        data: missionCounts,
+                        backgroundColor: colors,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+
+            // Par type
+            const types = {};
+            livrables.forEach(l => types[l.type] = (types[l.type] || 0) + 1);
+            new Chart(document.getElementById('chartTypes'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(types),
+                    datasets: [{
+                        data: Object.values(types),
+                        backgroundColor: ['#2563eb','#22c55e','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+                }
+            });
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>
